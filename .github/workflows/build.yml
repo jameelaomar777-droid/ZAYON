@@ -1,0 +1,52 @@
+name: Build ZAYON Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Generate Android Platform Files
+        run: |
+          flutter create --platforms=android --org com.example --project-name zayon .
+          rm -rf test
+
+      - name: Apply Native Kotlin & AndroidManifest
+        run: |
+          PKG_DIR="android/app/src/main/kotlin/com/example/zayon"
+          mkdir -p "$PKG_DIR"
+          cp native_android/MainActivity.kt "$PKG_DIR/MainActivity.kt"
+          cp native_android/CrosshairOverlayService.kt "$PKG_DIR/CrosshairOverlayService.kt"
+          cp native_android/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+
+      - name: Get Flutter Dependencies & Build APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload ZAYON APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZAYON-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          
